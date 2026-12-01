@@ -55,6 +55,50 @@ class Wpzoom_Instagram_Widget_Display {
 	}
 
 	/**
+	 * Returns the given image size if it is one of the known size keywords, or the default otherwise.
+	 *
+	 * @since  2.5.2
+	 * @param  mixed  $value The value to check.
+	 * @return string        One of thumbnail, low_resolution, standard_resolution or full_resolution.
+	 */
+	public static function sanitize_image_size( $value ) {
+		$sizes = array( 'thumbnail', 'low_resolution', 'standard_resolution', 'full_resolution' );
+
+		return is_string( $value ) && in_array( $value, $sizes, true ) ? $value : 'standard_resolution';
+	}
+
+	/**
+	 * Reduces a comma-separated list of post types to the known Instagram media types.
+	 *
+	 * The order of the given list is kept, because the value is part of the key of the cached feed data.
+	 *
+	 * @since  2.5.2
+	 * @param  mixed  $value The value to check.
+	 * @return string        A comma-separated list of IMAGE, VIDEO and CAROUSEL_ALBUM, or all three if none is valid.
+	 */
+	public static function sanitize_allowed_post_types( $value ) {
+		$valid = array( 'IMAGE', 'VIDEO', 'CAROUSEL_ALBUM' );
+		$types = is_string( $value ) ? array_map( 'trim', explode( ',', $value ) ) : array();
+		$types = array_values( array_unique( array_intersect( $types, $valid ) ) );
+
+		return empty( $types ) ? implode( ',', $valid ) : implode( ',', $types );
+	}
+
+	/**
+	 * Escapes a value for an HTML attribute and also encodes square brackets.
+	 *
+	 * WordPress runs do_shortcode() over rendered post content, including the values of HTML attributes,
+	 * so a value printed into the feed markup must never contain a literal shortcode tag.
+	 *
+	 * @since  2.5.2
+	 * @param  mixed  $value The value to escape.
+	 * @return string        The escaped value.
+	 */
+	public static function esc_data_attr( $value ) {
+		return str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), esc_attr( (string) $value ) );
+	}
+
+	/**
 	 * AJAX handler for load more posts functionality.
 	 * Supports two modes:
 	 * 1. Cache-based: When 'offset' is provided, serves posts from transient cache first.
@@ -77,8 +121,9 @@ class Wpzoom_Instagram_Widget_Display {
 		// Sanitize input data
 		$feed_id            = isset( $_POST['feed_id'] ) ? intval( $_POST['feed_id'] ) : 0;
 		$item_amount        = isset( $_POST['item_amount'] ) ? intval( $_POST['item_amount'] ) : 9;
-		$image_size         = isset( $_POST['image_size'] ) ? sanitize_text_field( $_POST['image_size'] ) : 'standard_resolution';
-		$allowed_post_types = isset( $_POST['allowed_post_types'] ) ? sanitize_text_field( $_POST['allowed_post_types'] ) : 'IMAGE,VIDEO,CAROUSEL_ALBUM';
+		// Both are checked against fixed lists of known values, never passed through as free text.
+		$image_size         = self::sanitize_image_size( isset( $_POST['image_size'] ) ? wp_unslash( $_POST['image_size'] ) : '' );
+		$allowed_post_types = self::sanitize_allowed_post_types( isset( $_POST['allowed_post_types'] ) ? wp_unslash( $_POST['allowed_post_types'] ) : '' );
 		// Only parsed for its `after` cursor below (never echoed back); sanitize_text_field() on the raw value would strip percent-encoded characters.
 		$next_url           = isset( $_POST['next'] ) && is_string( $_POST['next'] ) ? wp_unslash( $_POST['next'] ) : '';
 		$cache_offset       = isset( $_POST['cache_offset'] ) ? intval( $_POST['cache_offset'] ) : -1;
@@ -331,14 +376,14 @@ class Wpzoom_Instagram_Widget_Display {
 		}
 
 		// Verify nonce
-		if ( ! wp_verify_nonce( $_POST['_wpnonce'], 'wpzinsta-preview-load-more' ) ) {
+		if ( ! isset( $_POST['_wpnonce'] ) || ! wp_verify_nonce( $_POST['_wpnonce'], 'wpzinsta-preview-load-more' ) ) {
 			wp_send_json_error( 'Invalid nonce' );
 		}
 
-		$feed_id    = intval( $_POST['feed_id'] );
-		$offset     = intval( $_POST['offset'] );
-		$amount     = intval( $_POST['amount'] );
-		$image_size = sanitize_text_field( $_POST['image_size'] );
+		$feed_id    = isset( $_POST['feed_id'] ) ? intval( $_POST['feed_id'] ) : 0;
+		$offset     = isset( $_POST['offset'] ) ? max( 0, intval( $_POST['offset'] ) ) : 0;
+		$amount     = isset( $_POST['amount'] ) ? intval( $_POST['amount'] ) : 0;
+		$image_size = self::sanitize_image_size( isset( $_POST['image_size'] ) ? wp_unslash( $_POST['image_size'] ) : '' );
 
 		if ( $amount < 1 ) {
 			$amount = 9;
@@ -692,9 +737,9 @@ class Wpzoom_Instagram_Widget_Display {
 					$lightbox = isset( $args['lightbox'] ) ? boolval( $args['lightbox'] ) : true;
 					$show_view_on_insta_button = isset( $args['show-view-button' ] ) ? boolval( $args['show-view-button' ] ) : true;
 					$show_load_more_button = isset( $args['show-load-more'] ) && boolval( $args['show-load-more'] );
-					$image_size = isset( $args['image-size'] ) && in_array( $args['image-size'], array( 'thumbnail', 'low_resolution', 'standard_resolution', 'full_resolution' ) ) ? $args['image-size'] : 'standard_resolution';
+					$image_size = self::sanitize_image_size( isset( $args['image-size'] ) ? $args['image-size'] : '' );
 					$image_width = isset( $args['image-width'] ) ? intval( $args['image-width'] ) : 320;
-					$allowed_post_types = isset( $args['allowed-post-types'] ) ? $args['allowed-post-types'] : 'IMAGE,VIDEO,CAROUSEL_ALBUM';
+					$allowed_post_types = self::sanitize_allowed_post_types( isset( $args['allowed-post-types'] ) ? $args['allowed-post-types'] : '' );
                     $lazy_load = isset( $args['lazy-load'] ) ? boolval( $args['lazy-load'] ) : true;
 
 					$attrs .= ' data-layout="' . esc_attr( $layout ) . '"';
@@ -763,35 +808,9 @@ class Wpzoom_Instagram_Widget_Display {
 						$wrapper_classes .= ' perpage-' . $perpage;
 					}
 
-					// Check if this is a load-more request to optimize API calls
-					$is_load_more_request = isset( $_POST['_wpnonce'] ) && wp_verify_nonce( $_POST['_wpnonce'], 'wpzinsta-pro-load-more' );
-					
-					// Override parameters with POST data for load more requests
-					$pagination_cursor = '';
-					if ( $is_load_more_request ) {
-						if ( isset( $_POST['item_amount'] ) ) {
-							$amount = intval( $_POST['item_amount'] );
-						}
-						if ( isset( $_POST['image_size'] ) ) {
-							$image_size = sanitize_text_field( $_POST['image_size'] );
-						}
-						if ( isset( $_POST['allowed_post_types'] ) ) {
-							$allowed_post_types = sanitize_text_field( $_POST['allowed_post_types'] );
-						}
-						if ( isset( $_POST['next'] ) ) {
-							// Only parsed for its `after` cursor; sanitize_text_field() on the raw value would strip percent-encoded characters.
-							$next_url = is_string( $_POST['next'] ) ? wp_unslash( $_POST['next'] ) : '';
-							// Extract cursor from URL - the 'after' parameter contains the cursor
-							$parsed_url = parse_url( $next_url );
-							if ( isset( $parsed_url['query'] ) ) {
-								parse_str( $parsed_url['query'], $params );
-								if ( isset( $params['after'] ) && is_string( $params['after'] ) ) {
-									$pagination_cursor = sanitize_text_field( $params['after'] );
-								}
-							}
-						}
-					}
-					
+					// A page render never reads request data: load more runs only through
+					// the AJAX handler (ajax_load_more_posts), which validates its own input.
+
 					// Over-fetch to compensate for posts excluded from the feed.
 					$feed_id_for_api = isset( $args['feed-id'] ) ? intval( $args['feed-id'] ) : -1;
 					$api_limit = $amount;
@@ -808,9 +827,9 @@ class Wpzoom_Instagram_Widget_Display {
 							'image-width'          => $image_width,
 							'include-pagination'   => true,
 							'allowed-post-types'   => $allowed_post_types,
-							'pagination-cursor'    => $pagination_cursor,
+							'pagination-cursor'    => '',
 							'bypass-transient'     => $preview && ! empty( $_GET['wpz-insta-preview-refresh'] ),
-							'skip-likes-comments'  => $is_load_more_request, // Skip likes/comments for load-more to improve performance
+							'skip-likes-comments'  => false, // Must stay false: it is part of the transient key the load-more handler reads
 							'access-token'         => $user_account_token,   // Pass token directly to avoid state collision
 							'feed-id'             => $feed_id_for_api,
 							'business-page-id'    => $user_business_page_id, // Pass business page ID directly
@@ -1025,9 +1044,9 @@ class Wpzoom_Instagram_Widget_Display {
 								$output .= '<button type="button" class="wpzinsta-pro-load-more-btn"' .
 										   ' data-feed-id="' . esc_attr( isset( $args['feed-id'] ) ? intval( $args['feed-id'] ) : -1 ) . '"' .
 										   ' data-item-amount="' . esc_attr( $amount ) . '"' .
-										   ' data-image-size="' . esc_attr( $image_size ) . '"' .
-										   ' data-allowed-post-types="' . esc_attr( $allowed_post_types ) . '"' .
-										   ' data-next-url="' . esc_attr( $next_url ) . '"' .
+										   ' data-image-size="' . self::esc_data_attr( $image_size ) . '"' .
+										   ' data-allowed-post-types="' . self::esc_data_attr( $allowed_post_types ) . '"' .
+										   ' data-next-url="' . self::esc_data_attr( $next_url ) . '"' .
 										   ' data-nonce="' . esc_attr( wp_create_nonce( 'wpzinsta-pro-load-more' ) ) . '"' .
 										   ' data-cache-offset="' . esc_attr( $initial_display_count ) . '"' .
 										   ( ! $has_more ? ' disabled style="display:none;"' : '' ) . '>';
@@ -1087,8 +1106,8 @@ class Wpzoom_Instagram_Widget_Display {
 			$show_media_type_icons = isset( $args['show-media-type-icons'] ) ? boolval( $args['show-media-type-icons'] ) : true;
 			$show_media_type_icons_on_hover = isset( $args['hover-media-type-icons'] ) ? boolval( $args['hover-media-type-icons'] ) : true;
 			$show_date_on_hover = isset( $args['hover-date'] ) ? boolval( $args['hover-date'] ) : true;
-			$allowed_post_types = isset( $args['allowed-post-types'] ) ? $args['allowed-post-types'] : 'IMAGE,VIDEO,CAROUSEL_ALBUM';
-			$image_size = isset( $args['image-size'] ) && in_array( $args['image-size'], array( 'thumbnail', 'low_resolution', 'standard_resolution', 'full_resolution' ) ) ? $args['image-size'] : 'standard_resolution';
+			$allowed_post_types = self::sanitize_allowed_post_types( isset( $args['allowed-post-types'] ) ? $args['allowed-post-types'] : '' );
+			$image_size = self::sanitize_image_size( isset( $args['image-size'] ) ? $args['image-size'] : '' );
 			$small_class = $image_size <= 180 ? 'small' : '';
 			$svg_icons = WPZOOM_INSTAGRAM_PLUGIN_URL . 'dist/images/frontend/wpzoom-instagram-icons.svg';
 			$preview = isset( $args['preview'] ) ? true : false;

@@ -5,7 +5,7 @@ Tags: instagram, instagram feed, instagram gallery, instagram photos, instagram 
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.5.1
+Stable tag: 2.5.2
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -228,6 +228,10 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 
 == Changelog ==
+
+= 2.5.2 =
+* Security: Fixed a content injection issue where a visitor could make a page with a feed run shortcodes through the Load More request fields. Reported through the Patchstack Vulnerability Disclosure Program
+* Improved: The Load More request now accepts only known image sizes and post types
 
 = 2.5.1 =
 * Changed: The lightbox no longer uses the Magnific Popup library. It now opens in the browser's native dialog, with the same look, Escape and click-outside to close, and one less script to load
