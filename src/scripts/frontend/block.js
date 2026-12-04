@@ -30,7 +30,7 @@
 							// Play the video in the active slide if it exists
 							const video = $activeSlide.find('video').get(0);
 							if (video) {
-								video.play();
+								Promise.resolve( video.play() ).catch( function() {} ); // A video that cannot be played is handled by the lightbox.
 							}
 
 						},
@@ -68,7 +68,7 @@
 								// Play the video in the active slide if it exists
 								const video = $activeSlide.find('video').get(0);
 								if (video) {
-									video.play();
+									Promise.resolve( video.play() ).catch( function() {} ); // A video that cannot be played is handled by the lightbox.
 								}
 	
 							},

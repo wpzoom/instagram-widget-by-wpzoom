@@ -57,6 +57,18 @@
 		wrapper.classList.remove( 'mfp-hide' );
 		document.documentElement.classList.add( 'wpz-insta-lightbox-open' );
 
+		// Chromium no longer reports a <source> that fails to load once its video has been moved
+		// in the document, as it just was. A file given through `src` always reports its failure,
+		// which is what lets a video that cannot be played be replaced (see videoFailed).
+		Array.prototype.forEach.call( wrapper.querySelectorAll( 'video:not([src])' ), function( video ) {
+			const source = video.querySelector( 'source[src]' );
+
+			if ( source ) {
+				video.setAttribute( 'src', source.getAttribute( 'src' ) );
+				source.remove();
+			}
+		} );
+
 		if ( typeof box.showModal === 'function' ) {
 			box.showModal();
 		} else {
@@ -180,6 +192,111 @@
 		event.preventDefault();
 		open( lightboxWrapper, link.getAttribute( 'data-mfp-src' ) );
 	} );
+
+	// Videos play straight from Instagram's CDN, which does not always let another site play them.
+	// The address can carry a regional cache host (instagram.<node>.fna.fbcdn.net) that answers
+	// visitors outside its network with a redirect marked same-origin, which the browser refuses
+	// to follow from another site, and every address expires after a while. A video that fails
+	// to load is tried once more on the CDN's global host, which serves the same signed address,
+	// then replaced with the post's image and a link to the post on Instagram.
+	const REGIONAL_HOST = /^https:\/\/instagram\.[a-z0-9-]+\.fna\.fbcdn\.net\//i;
+	const GLOBAL_HOST   = 'https://scontent.cdninstagram.com/';
+
+	// Whether the element is in the post the visitor is looking at.
+	function isShowing( el ) {
+		if ( ! wrapper || ! wrapper.contains( el ) ) {
+			return false;
+		}
+
+		for ( let slide = el.closest( '.swiper-slide' ); slide; slide = slide.parentNode.closest( '.swiper-slide' ) ) {
+			if ( ! slide.classList.contains( 'swiper-slide-active' ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	function showVideoFallback( video ) {
+		const template = video.nextElementSibling && video.nextElementSibling.matches( 'template.wpz-insta-video-fallback' )
+			? video.nextElementSibling
+			: null;
+		let fallback   = null;
+
+		if ( template && template.content ) {
+			fallback = template.content.cloneNode( true );
+		} else {
+			// Markup printed without a fallback: reuse the post's own link to Instagram.
+			const post = video.closest( '.wpz-insta-lightbox' );
+			const view = post ? post.querySelector( '.view-post a' ) : null;
+
+			if ( ! view ) {
+				return;
+			}
+
+			const link = document.createElement( 'a' );
+			link.className   = 'wpz-no-reel-link';
+			link.target      = '_blank';
+			link.rel         = 'noopener';
+			link.href        = view.href;
+			link.textContent = view.textContent.trim();
+
+			fallback = document.createElement( 'div' );
+			fallback.className = 'wpz-no-reel-link-wrapper';
+			fallback.appendChild( link );
+		}
+
+		video.pause();
+		video.parentNode.replaceChild( fallback, video );
+
+		if ( template ) {
+			template.remove();
+		}
+	}
+
+	function videoFailed( video ) {
+		// A video that already started is left to the browser's own player.
+		if ( video.readyState > 0 ) {
+			return;
+		}
+
+		const source = video.querySelector( 'source' ) || video;
+		const src    = source.getAttribute( 'src' ) || '';
+
+		if ( REGIONAL_HOST.test( src ) && ! video.hasAttribute( 'data-wpz-retried' ) ) {
+			video.setAttribute( 'data-wpz-retried', '1' );
+			source.setAttribute( 'src', src.replace( REGIONAL_HOST, GLOBAL_HOST ) );
+			video.load();
+
+			if ( isShowing( video ) ) {
+				const played = video.play();
+
+				if ( played && typeof played.catch === 'function' ) {
+					played.catch( function() {} );
+				}
+			}
+
+			return;
+		}
+
+		showVideoFallback( video );
+	}
+
+	// `error` does not bubble, so it is caught on the way down. It comes from the <video> when
+	// the file was given through `src`, and from the <source> otherwise.
+	document.addEventListener( 'error', function( event ) {
+		const target = event.target;
+
+		if ( ! target || ! target.tagName ) {
+			return;
+		}
+
+		const video = target.tagName === 'SOURCE' ? target.parentNode : target;
+
+		if ( video && video.tagName === 'VIDEO' && video.closest( '.wpz-insta-lightbox-wrapper' ) ) {
+			videoFailed( video );
+		}
+	}, true );
 
 	window.wpzInstaLightbox = { open: open, close: close };
 } )();
@@ -508,7 +625,7 @@
 													// Play the video in the active slide if it exists
 													const video = $activeSlide.find('video').get(0);
 													if (video) {
-														video.play();
+														Promise.resolve( video.play() ).catch( function() {} ); // A video that cannot be played is handled by the lightbox.
 													}
 
 													$( document ).trigger( 'wpz-insta:lightbox-album-slide', [ $imageWrapper, this.activeIndex ] );
@@ -652,7 +769,7 @@
 								// Play the video in the active slide if it exists
 								const video = $activeSlide.find('video').get(0);
 								if (video) {
-									video.play();
+									Promise.resolve( video.play() ).catch( function() {} ); // A video that cannot be played is handled by the lightbox.
 								}
 
 								$( document ).trigger( 'wpz-insta:lightbox-slide', [ $activeSlide ] );
@@ -697,7 +814,7 @@
 									// Play the video in the active slide if it exists
 									const video = $activeSlide.find('video').get(0);
 									if (video) {
-										video.play();
+										Promise.resolve( video.play() ).catch( function() {} ); // A video that cannot be played is handled by the lightbox.
 									}
 
 									$( document ).trigger( 'wpz-insta:lightbox-album-slide', [ $imageWrapper, this.activeIndex ] );

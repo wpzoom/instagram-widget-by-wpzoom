@@ -1398,7 +1398,7 @@ class Wpzoom_Instagram_Widget_Display {
 							$thumb = 'video' == $child_type && property_exists( $child, 'thumbnail_url' ) ? $child->thumbnail_url : '';
 							$output .= '<div class="swiper-slide wpz-insta-album-image" data-media-type="' . esc_attr( $child_type ) . '">';
 							if ( 'video' == $child_type ) {
-								$output .= '<video controls muted preload="none"><source src="' . esc_url( $child->media_url ) . '" type="video/mp4"/></video>';
+								$output .= self::lightbox_video_html( $child->media_url, $thumb, $link, $alt, __( 'View on Instagram', 'instagram-widget-by-wpzoom' ) );
 							} else {
 								$output .= '<img class="wpzoom-swiper-image swiper-lazy" data-src="' . esc_url( $child->media_url ) . '" alt="' . esc_attr( $alt ) . '"/><div class="swiper-lazy-preloader swiper-lazy-preloader-white"></div>';
 							}
@@ -1418,7 +1418,7 @@ class Wpzoom_Instagram_Widget_Display {
 								$output .= '<img class="wpzoom-swiper-image swiper-lazy blurred" data-src="' . esc_url( $src_local ) . '" alt="' . esc_attr( $alt ) . '"/>';
 								$output .= '<div class="wpz-no-reel-link-wrapper"><a class="wpz-no-reel-link" target="_blank" href="' . esc_url( $link ) . '">' . self::get_icon_svg( 'play' ) . esc_html__( 'View Reel on Instagram', 'instagram-widget-by-wpzoom' ) . '</a></div>';
 							} else {
-								$output .= '<video controls muted preload="none"><source src="' . esc_url( $src ) . '" type="video/mp4"/></video>';
+								$output .= self::lightbox_video_html( $src, $thumb, $link, $alt, __( 'View Reel on Instagram', 'instagram-widget-by-wpzoom' ) );
 							}
 
 						} else {
@@ -1495,6 +1495,35 @@ class Wpzoom_Instagram_Widget_Display {
 				}
 			}
 		}
+
+		return $output;
+	}
+
+	/**
+	 * Markup of a video in the lightbox.
+	 *
+	 * The video plays straight from Instagram's CDN, which can refuse the request (the address
+	 * expired, or its host does not serve other sites). The `<template>` holds what the lightbox
+	 * script puts in the video's place when that happens: the post's image and a link to the post.
+	 *
+	 * @param string $src   URL of the video file.
+	 * @param string $thumb URL of the image shown if the video cannot be played. Can be empty.
+	 * @param string $link  URL of the post on Instagram.
+	 * @param string $alt   Alternative text of the image.
+	 * @param string $label Text of the link to the post.
+	 * @return string
+	 */
+	protected static function lightbox_video_html( $src, $thumb, $link, $alt, $label ) {
+		$output = '<video controls muted preload="none"><source src="' . esc_url( $src ) . '" type="video/mp4"/></video>';
+
+		$output .= '<template class="wpz-insta-video-fallback">';
+
+		if ( ! empty( $thumb ) ) {
+			$output .= '<img class="wpzoom-swiper-image swiper-lazy blurred" data-src="' . esc_url( $thumb ) . '" alt="' . esc_attr( $alt ) . '"/>';
+		}
+
+		$output .= '<div class="wpz-no-reel-link-wrapper"><a class="wpz-no-reel-link" target="_blank" rel="noopener" href="' . esc_url( $link ) . '">' . self::get_icon_svg( 'play' ) . esc_html( $label ) . '</a></div>';
+		$output .= '</template>';
 
 		return $output;
 	}
