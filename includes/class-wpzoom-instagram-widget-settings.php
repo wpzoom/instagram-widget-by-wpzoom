@@ -75,7 +75,7 @@ class WPZOOM_Instagram_Widget_Settings {
 		'ajax-initial-load'               => array( 'type' => 'boolean', 'default' => false ),
 		'lightbox'                        => array( 'type' => 'boolean', 'default' => true ),
 		'allowed-post-types'              => array( 'type' => 'string',  'default' => 'IMAGE,VIDEO,CAROUSEL_ALBUM' ),
-		'image-aspect-ratio'              => array( 'type' => 'string',  'default' => 'square' ),
+		'image-aspect-ratio'              => array( 'type' => 'string',  'default' => 'portrait' ),
 		'show-media-type-icons'           => array( 'type' => 'boolean', 'default' => true ),
 		'hover-media-type-icons'          => array( 'type' => 'boolean', 'default' => true ),
 		'hover-link'                      => array( 'type' => 'boolean', 'default' => true ),
@@ -148,6 +148,7 @@ class WPZOOM_Instagram_Widget_Settings {
 
 		add_action( 'init', array( $this, 'init' ) );
 		add_action( 'init', array( $this, 'maybe_migrate_stories_optin' ), 20 );
+		add_action( 'init', array( $this, 'maybe_keep_square_aspect_ratio' ), 20 );
 
 		add_filter( 'views_edit-wpz-insta_feed', array( $this, 'views_filter' ) );
 		add_filter( 'views_edit-wpz-insta_user', array( $this, 'views_filter' ) );
@@ -1305,6 +1306,39 @@ class WPZOOM_Instagram_Widget_Settings {
 	}
 
 	/**
+	 * Keeps the square images of feeds that were made when square was the default.
+	 *
+	 * New feeds show portrait (3:4) images by default, like the grid of an Instagram profile. A feed
+	 * that has no aspect ratio saved (it was last saved before the option existed) would follow the
+	 * new default, so it gets the old one saved here, once.
+	 *
+	 * @return void
+	 */
+	public function maybe_keep_square_aspect_ratio() {
+		if ( get_option( 'wpz-insta_aspect-ratio-default-migrated' ) ) {
+			return;
+		}
+
+		$meta_key = '_wpz-insta_image-aspect-ratio';
+		$feed_ids = get_posts(
+			array(
+				'post_type'   => 'wpz-insta_feed',
+				'post_status' => array( 'any', 'trash' ), // A feed in the trash can be restored.
+				'numberposts' => -1,
+				'fields'      => 'ids',
+			)
+		);
+
+		foreach ( $feed_ids as $feed_id ) {
+			if ( ! metadata_exists( 'post', $feed_id, $meta_key ) ) {
+				update_post_meta( $feed_id, $meta_key, 'square' );
+			}
+		}
+
+		update_option( 'wpz-insta_aspect-ratio-default-migrated', 1, false );
+	}
+
+	/**
 	 * One-time migration for the stories ring becoming a free, opt-in feature.
 	 *
 	 * While stories were PRO-only, free feeds could still save "show-stories" as on (the
@@ -2087,24 +2121,13 @@ class WPZOOM_Instagram_Widget_Settings {
 									</div>
 
 									<?php
-									// Show pagination notice when Load More is enabled and not all post types are selected
-									$all_types_selected = count( $selected_types ) === 3 && 
-														in_array( 'IMAGE', $selected_types ) && 
-														in_array( 'VIDEO', $selected_types ) && 
-														in_array( 'CAROUSEL_ALBUM', $selected_types );
-									
-									if ( $show_load_more && ! $all_types_selected ) : ?>
-									<div class="wpz-insta_table-row wpz-insta_table-row-full wpz-insta_pagination-notice">
-										<div class="wpz-insta_table-cell" colspan="2">
-											<div class="wpz-insta_notice wpz-insta_notice-warning">
-												<span class="wpz-insta_notice-icon">⚠️</span>
-												<span class="wpz-insta_notice-text">
-													<?php esc_html_e( 'Note: When Load More is enabled with filtered post types, some posts may be skipped during pagination due to how Instagram\'s API handles filtering.', 'instagram-widget-by-wpzoom' ); ?>
-												</span>
-											</div>
-										</div>
-									</div>
-									<?php endif; ?>
+									/**
+									 * Fires in the Feed section of the feed editor, after the "Post Types to Show" option.
+									 *
+									 * @param WP_Post $post The feed being edited.
+									 */
+									do_action( 'wpz-insta_feed-settings-after-post-types', $post );
+									?>
 
 									<label class="wpz-insta_table-row">
 										<input type="hidden" name="_wpz-insta_show-media-type-icons" value="0" />
@@ -2151,6 +2174,15 @@ class WPZOOM_Instagram_Widget_Settings {
 												<input type="checkbox" name="_wpz-insta_hover-date" value="1"<?php checked( $feed_hover_date ); ?> />
 												<span><?php esc_html_e( 'Date', 'instagram-widget-by-wpzoom' ); ?></span>
 											</label>
+											<?php
+											/**
+											 * Fires at the end of the "Show on hover" options of a feed. Print
+											 * `<label class="wpz-insta_table-row">` elements.
+											 *
+											 * @param WP_Post $post The feed being edited.
+											 */
+											do_action( 'wpz-insta_feed-settings-hover', $post );
+											?>
 										</div>
 									</div>
 								</div>
@@ -2693,7 +2725,13 @@ class WPZOOM_Instagram_Widget_Settings {
 
 				$accountsData = Wpzoom_Instagram_Widget_API::get_business_accounts_from_token( $token );
 
-				if( false !== $accountsData && is_array( $accountsData ) ) {
+				if ( ! is_array( $accountsData ) || ! empty( $accountsData['error'] ) ) {
+					// The list could not be loaded: say so, with the reason the API gave, if any.
+					printf(
+						'<div class="wpz-insta_connect-business-error">%s</div>',
+						is_string( $accountsData ) ? esc_html( $accountsData ) : ''
+					);
+				} elseif( false !== $accountsData && is_array( $accountsData ) ) {
 					foreach( $accountsData['accounts'] as $account ) {
 						$account->token = $token;
 						$output .= '<a href="#" class="wpz-insta_business-accounts-link" data-account-info=\'' . wp_json_encode( $account ) . '\' >';
@@ -4085,6 +4123,12 @@ class WPZOOM_Instagram_Widget_Settings {
 					'i18n_shortcode_success_content'    => __( 'The shortcode for the selected feed was copied to your clipboard.', 'instagram-widget-by-wpzoom' ),
 					'i18n_connect_fail_title'           => __( 'Your account could not be connected!', 'instagram-widget-by-wpzoom' ),
 					'i18n_connect_fail_content'         => __( 'There was a problem connecting your account. Please try again!', 'instagram-widget-by-wpzoom' ),
+					'i18n_connect_loading_title'        => __( 'Connecting your account&hellip;', 'instagram-widget-by-wpzoom' ),
+					'i18n_accounts_loading_title'       => __( 'Loading your accounts&hellip;', 'instagram-widget-by-wpzoom' ),
+					'i18n_accounts_fail_title'          => __( 'Your accounts could not be loaded!', 'instagram-widget-by-wpzoom' ),
+					'i18n_accounts_fail_content'        => __( 'There was a problem loading the list of your Instagram accounts. Please try again!', 'instagram-widget-by-wpzoom' ),
+					'i18n_accounts_empty_title'         => __( 'No Instagram accounts found!', 'instagram-widget-by-wpzoom' ),
+					'i18n_accounts_empty_content'       => __( 'No Instagram accounts were found for this Facebook login. Make sure your Instagram account is connected to a Facebook Page and that the Page was selected during the authorization, then reconnect.', 'instagram-widget-by-wpzoom' ),
 					'i18n_shortcode_fail_title'         => __( 'Shortcode not copied!', 'instagram-widget-by-wpzoom' ),
 					'i18n_shortcode_fail_content'       => __( 'There was a problem copying the shortcode for the selected feed to your clipboard. Please try again.', 'instagram-widget-by-wpzoom' ),
 					'i18n_delete_user_confirm_title'    => __( 'Confirm Delete User', 'instagram-widget-by-wpzoom' ),

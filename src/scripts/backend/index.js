@@ -803,27 +803,48 @@ jQuery( function( $ ) {
 						args.post_id = ! $.isEmptyObject( parsedQuery ) && 'post' in parsedQuery ? parseInt( parsedQuery.post ) : 0;
 					}
 		
-					$.post( ajaxurl, args )
+					// The list of accounts takes a few seconds to arrive: say so until it does.
+					window.wpzInstaShowLoadingDialog( zoom_instagram_widget_admin.i18n_accounts_loading_title );
+
+					$.ajax( { url: ajaxurl, method: 'POST', data: args, timeout: 60000 } )
 						.done( function ( data, status, code ) {
-							if ( 'success' == status ) {
-								
-								var getBusinessUsers = $(data);
+							var getBusinessUsers = $( $.parseHTML( ( '' + data ).trim() ) ),
+							    $accounts = getBusinessUsers.filter( '.wpz-insta_connect-business-accounts' );
 
-								if ( getBusinessUsers ) {
-									$( '#wpz-insta_modal_graph-dialog' ).find( '.wpz-insta_modal-dialog_content' ).html( getBusinessUsers );
-									$( '#wpz-insta_modal_graph-dialog' ).removeClass().addClass( 'open success' );
-                                    $( '.wpz-insta_business-accounts-link').on('click', function (e) {
-                                        e.preventDefault();
-                                        $(this).toggleClass('selected');
-                                        $( '#wpz-insta-graph-connect-account').removeClass('disabled');
-                                    } );
-								}
+							if ( $accounts.find( '.wpz-insta_business-accounts-link' ).length > 0 ) {
+								window.wpzInstaCloseDialog();
 
+								$( '#wpz-insta_modal_graph-dialog' ).find( '.wpz-insta_modal-dialog_content' ).html( getBusinessUsers );
+								$( '#wpz-insta_modal_graph-dialog' ).removeClass().addClass( 'open success' );
+								$( '.wpz-insta_business-accounts-link').on('click', function (e) {
+									e.preventDefault();
+									$(this).toggleClass('selected');
+									$( '#wpz-insta-graph-connect-account').removeClass('disabled');
+								} );
+							} else if ( $accounts.length > 0 ) {
+								// The request worked, but this login has no Instagram account behind a Facebook Page.
+								window.wpzInstaShowDialog(
+									zoom_instagram_widget_admin.i18n_accounts_empty_title,
+									zoom_instagram_widget_admin.i18n_accounts_empty_content,
+									'fail'
+								);
+							} else {
+								// The reason the API gave, if any (plain text), else a generic message.
+								var reason = getBusinessUsers.filter( '.wpz-insta_connect-business-error' ).text().trim();
+
+								window.wpzInstaShowDialog(
+									zoom_instagram_widget_admin.i18n_accounts_fail_title,
+									'' != reason ? $( '<div>' ).text( reason ).html() : zoom_instagram_widget_admin.i18n_accounts_fail_content,
+									'fail'
+								);
 							}
-
 						} )
 						.fail( function () {
-							console.log( 'Failed to connect business user' );
+							window.wpzInstaShowDialog(
+								zoom_instagram_widget_admin.i18n_accounts_fail_title,
+								zoom_instagram_widget_admin.i18n_accounts_fail_content,
+								'fail'
+							);
 						}
 					);
 				}
@@ -904,6 +925,12 @@ jQuery( function( $ ) {
 		$content.html( '' + content );
 		$buttonCancel.addClass( 'hidden' );
 		$dialog.removeClass().addClass( 'open ' + wrapperClass );
+	};
+
+	// A dialog with nothing but a spinner and a line of text, for the wait on a request.
+	// Whatever dialog is shown next (wpzInstaShowDialog and friends) replaces it.
+	window.wpzInstaShowLoadingDialog = function ( title = '' ) {
+		window.wpzInstaShowDialog( title, '', 'loading' );
 	};
 
 	window.wpzInstaShowConfirmDialog = function ( title = '[DIALOG TITLE]', content = '[DIALOG CONTENT]', okButtonLabel = '[OK]', cancelButtonLabel = '[CANCEL]' ) {
@@ -1042,6 +1069,9 @@ jQuery( function( $ ) {
 						const parsedQuery = 'search' in url && '' != ('' + url.search).trim() ? window.wpzInstaParseQuery( '' + url.search ) : {};
 						args.post_id = ! $.isEmptyObject( parsedQuery ) && 'post' in parsedQuery ? parseInt( parsedQuery.post ) : 0;
 					}
+
+					// Connecting takes a few seconds: say so until the result dialog replaces this one.
+					window.wpzInstaShowLoadingDialog( zoom_instagram_widget_admin.i18n_connect_loading_title );
 
 					$.post( ajaxurl, args )
 						.done( function ( response ) {

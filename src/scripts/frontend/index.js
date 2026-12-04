@@ -573,8 +573,9 @@
 						// Handle lightbox content for new items
 						if ($itemsContainer.attr('data-lightbox') === '1' && response.data.lightbox_html) {
 							
-							// Find the existing lightbox wrapper
-							const $lightboxWrapper = $feedContainer.find('.wpz-insta-lightbox-wrapper .swiper-wrapper');
+							// Find the existing lightbox wrapper: only the list of posts, not the
+							// image carousels that album posts carry inside their own slide.
+							const $lightboxWrapper = $feedContainer.find('.wpz-insta-lightbox-wrapper > .swiper > .swiper-wrapper').first();
 							
 							if ($lightboxWrapper.length > 0) {
 								// Append new lightbox slides

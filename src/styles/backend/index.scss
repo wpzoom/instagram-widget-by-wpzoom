@@ -836,13 +836,6 @@
 				}
 			}
 
-			// Pagination notice specific styles
-			.wpz-insta_pagination-notice {
-				.wpz-insta_table-cell {
-					width: 100% !important;
-				}
-			}
-
 			// WooCommerce required notice (Product Links tab)
 			.wpz-insta_woo-required-notice {
 				display: flex;
@@ -2927,6 +2920,38 @@
 			}
 		}
 
+		// Waiting for a request: only the title, with a spinner where the icon usually is.
+		&.loading {
+			cursor: progress;
+
+			.wpz-insta_modal-dialog_wrap {
+				min-width: 0;
+
+				.wpz-insta_modal-dialog_header {
+					padding: 0;
+					border-bottom: 0;
+					margin: 0;
+
+					.wpz-insta_modal-dialog_header-title::before {
+						box-sizing: border-box;
+						background: none;
+						border: 3px solid $light-grey-color;
+						border-top-color: $primary-color;
+						animation: wpz-insta-dialog-spin 0.8s linear infinite;
+					}
+
+					.wpz-insta_modal-dialog_header-button {
+						display: none;
+					}
+				}
+
+				.wpz-insta_modal-dialog_content,
+				.wpz-insta_modal-dialog_footer {
+					display: none;
+				}
+			}
+		}
+
 		.wpz-insta_modal-dialog_wrap {
 			font-family: $main-font-family;
 			font-size: 14px;
@@ -3083,6 +3108,11 @@
 .wpz-insta_sidebar-section {
 	input{
 		max-width: 100%;
+	}
+}
+@keyframes wpz-insta-dialog-spin {
+	to {
+		transform: rotate( 360deg );
 	}
 }
 @keyframes slidedown {

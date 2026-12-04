@@ -184,8 +184,21 @@ class Wpzoom_Instagram_Widget_Display {
 				$cached_slice = array_slice( $all_items['items'], $cache_offset, $slice_amount );
 
 				if ( ! empty( $cached_slice ) ) {
+					// Posts beyond the feed's first page are cached without their image: it is taken from
+					// the library, or downloaded, now that they are about to be shown.
+					if ( empty( $_POST['preview'] ) ) {
+						$cached_slice = Wpzoom_Instagram_Widget_API::localize_items_images( $cached_slice, $image_width, $image_resolution );
+					}
+
+					$uploads_base_url = wp_get_upload_dir()['baseurl'];
+
 					// Ensure images use valid URLs: local thumbnails may not exist for cached items
 					foreach ( $cached_slice as &$ci ) {
+						// An image that still has Instagram's own address is shown from there.
+						if ( ! empty( $ci['image-url'] ) && 0 !== strpos( $ci['image-url'], $uploads_base_url ) ) {
+							continue;
+						}
+
 						if ( ! empty( $ci['image-url'] ) && ! empty( $ci['original-image-url'] ) ) {
 							$local_path = self::convert_url_to_path( $ci['image-url'] );
 							if ( ! file_exists( $local_path ) ) {
@@ -219,17 +232,76 @@ class Wpzoom_Instagram_Widget_Display {
 						$args['preview'] = true;
 					}
 
+					$total_cached = count( $all_items['items'] );
+					// Cache has more items, or API has more pages
+					$api_has_more = ! empty( $all_items['paging'] ) && property_exists( $all_items['paging'], 'next' ) && ! empty( $all_items['paging']->next );
+
+					// The cache ends inside this page: the rest of the page comes from the API,
+					// so the visitor does not get a short page right before the API takes over.
+					$api_top_up = null;
+
+					if ( $api_has_more && $cache_offset + count( $cached_slice ) >= $total_cached ) {
+						$top_up_hidden = isset( $args['preview'] ) ? array() : self::hidden_media_ids( $feed_id );
+						$top_up_count  = $item_amount;
+
+						foreach ( $cached_slice as $ci ) {
+							if ( empty( $ci['image-id'] ) || ! in_array( (string) $ci['image-id'], $top_up_hidden, true ) ) {
+								$top_up_count--;
+							}
+						}
+
+						$top_up_cursor = '';
+						$top_up_query  = wp_parse_url( $all_items['paging']->next, PHP_URL_QUERY );
+
+						if ( ! empty( $top_up_query ) ) {
+							parse_str( $top_up_query, $top_up_params );
+
+							if ( ! empty( $top_up_params['after'] ) && is_string( $top_up_params['after'] ) ) {
+								$top_up_cursor = $top_up_params['after'];
+							}
+						}
+
+						if ( $top_up_count > 0 && '' !== $top_up_cursor ) {
+							$top_up_items = $this->api->get_items(
+								array(
+									'image-limit'         => $top_up_count,
+									'image-resolution'    => $image_resolution,
+									'image-width'         => $image_width,
+									'include-pagination'  => true,
+									'allowed-post-types'  => $allowed_post_types,
+									'pagination-cursor'   => $top_up_cursor,
+									'bypass-transient'    => true,
+									// Same rule as the API-based loading below.
+								'skip-likes-comments' => empty( $user_business_page_id ) && empty( $args['show-likes'] ) && empty( $args['show-comments'] ),
+									'access-token'        => $user_account_token,
+									'feed-id'             => $feed_id,
+									'business-page-id'    => $user_business_page_id,
+								)
+							);
+
+							if ( is_array( $top_up_items ) && ! empty( $top_up_items['items'] ) ) {
+								$api_top_up   = $top_up_items;
+								$cached_slice = array_merge( $cached_slice, $top_up_items['items'] );
+							}
+						}
+					}
+
 					$items_consumed_count = 0;
 					$html = self::items_html( $cached_slice, $args, $items_consumed_count );
 
 					// Use items_consumed (actual items processed) for offset, not the full slice count.
 					// This prevents skipping unprocessed items when hidden posts cause early count-limit break.
-					$new_offset   = $cache_offset + $items_consumed_count;
-					$total_cached = count( $all_items['items'] );
-					// Cache has more items, or API has more pages
-					$api_has_more   = ! empty( $all_items['paging'] ) && property_exists( $all_items['paging'], 'next' ) && ! empty( $all_items['paging']->next );
+					$new_offset     = $cache_offset + $items_consumed_count;
 					$cache_has_more = $new_offset < $total_cached;
 					$has_more       = $cache_has_more || $api_has_more;
+					$next_url       = $api_has_more ? $all_items['paging']->next : '';
+
+					if ( null !== $api_top_up ) {
+						// The cache is used up and the API is one step further: carry on from its cursor.
+						$next_url   = ! empty( $api_top_up['paging'] ) && property_exists( $api_top_up['paging'], 'next' ) && ! empty( $api_top_up['paging']->next ) ? $api_top_up['paging']->next : '';
+						$has_more   = '' !== $next_url;
+						$new_offset = -1;
+					}
 
 					// Generate lightbox content for cached items (pass $args so feed-id is available for product tags)
 					$lightbox_html = '';
@@ -243,8 +315,8 @@ class Wpzoom_Instagram_Widget_Display {
 						'lightbox_html' => $lightbox_html,
 						'has_more'     => $has_more,
 						// Token-free "?after=<cursor>" derived server-side, for when the cache is exhausted.
-						'next_url'     => $api_has_more ? $all_items['paging']->next : '',
-						'from_cache'   => true,
+						'next_url'     => $next_url,
+						'from_cache'   => null === $api_top_up,
 						'cache_offset' => $new_offset,
 					) );
 				}
@@ -291,10 +363,12 @@ class Wpzoom_Instagram_Widget_Display {
 		// would cause items between the rendered count and the over-fetch count to be permanently
 		// lost (never shown to the user). It's acceptable to show fewer items per batch if some
 		// are hidden — the user can simply click load more again.
-		// Fetch likes/comments from API when the feed has them enabled
+		// The likes and comments counts are also shown in the lightbox. For an account connected through
+		// Facebook they come with the list of posts, so they are always asked for; otherwise each post
+		// needs a request of its own, which is only made when the feed shows the counts on its items.
 		$show_likes    = WPZOOM_Instagram_Widget_Settings::get_feed_setting_value( $feed_id, 'show-likes' );
 		$show_comments = WPZOOM_Instagram_Widget_Settings::get_feed_setting_value( $feed_id, 'show-comments' );
-		$skip_lc       = ! $show_likes && ! $show_comments;
+		$skip_lc       = empty( $user_business_page_id ) && ! $show_likes && ! $show_comments;
 
 		$items = $this->api->get_items(
 			array(
@@ -833,7 +907,8 @@ class Wpzoom_Instagram_Widget_Display {
 							'access-token'         => $user_account_token,   // Pass token directly to avoid state collision
 							'feed-id'             => $feed_id_for_api,
 							'business-page-id'    => $user_business_page_id, // Pass business page ID directly
-							'preview'              => $preview,               // Skip image uploading during preview rendering
+							// The block and Elementor editors show the feed like the preview does: they do not wait for image downloads.
+							'preview'              => $preview || $is_editor_preview,
 						)
 					);
 					$errors = $this->api->errors->get_error_messages();
@@ -1169,8 +1244,11 @@ class Wpzoom_Instagram_Widget_Display {
 				$width = 100;
 				$height = 100;
 				if ( ! empty( $src ) ) {
+					// Only a file on this server is measured: measuring an image at Instagram's address means
+					// downloading it during the page render, once per post. Such an image gets its real
+					// proportions in the browser as soon as it has loaded.
 					$local = self::attachment_url_to_path( $src );
-					$image_size = @wp_getimagesize( false !== $local ? $local : $src );
+					$image_size = false !== $local ? @wp_getimagesize( $local ) : false;
 
 					if ( false !== $image_size ) {
 						$width = $image_size[0];
@@ -1304,15 +1382,16 @@ class Wpzoom_Instagram_Widget_Display {
 				 * @param array  $args     The feed settings.
 				 * @param bool   $preview  Whether the item is rendered for the feed editor preview.
 				 * @param string $position Either `inside` or `after`.
+				 * @param array  $item     The post the item shows, as returned by the API class.
 				 */
 				if ( ! empty( $media_id ) ) {
-					$output .= apply_filters( 'wpz-insta_feed-item-extras', '', $media_id, $args, (bool) $preview, 'inside' );
+					$output .= apply_filters( 'wpz-insta_feed-item-extras', '', $media_id, $args, (bool) $preview, 'inside', $item );
 				}
 
 				$output .= '</div>'; // .zoom-instagram-widget__item-inner-wrap
 
 				if ( ! empty( $media_id ) ) {
-					$output .= apply_filters( 'wpz-insta_feed-item-extras', '', $media_id, $args, (bool) $preview, 'after' );
+					$output .= apply_filters( 'wpz-insta_feed-item-extras', '', $media_id, $args, (bool) $preview, 'after', $item );
 				}
 
 				$output .= '</li>';

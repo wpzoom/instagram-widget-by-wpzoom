@@ -5,7 +5,7 @@ Tags: instagram, instagram feed, instagram gallery, instagram photos, instagram 
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.5.2
+Stable tag: 2.6.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -228,6 +228,18 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 
 == Changelog ==
+
+= 2.6.0 =
+* Changed: New feeds show portrait (3:4) images by default, like the grid of an Instagram profile. Existing feeds keep the proportions they have
+* Improved: Feeds load faster the first time. Only the images of the posts on the page are downloaded then, and the others when Load More shows them
+* Improved: For accounts connected through Facebook, the likes and comments counts come with the list of posts, instead of one request per post
+* Improved: Connecting an account shows a loading message while your accounts are loaded, and a clear message when none are found or the list could not be loaded
+* Improved: The block and Elementor editors show the feed without waiting for image downloads
+* Fixed: Reels that showed a black player in the lightbox on some sites now play. A video that cannot be played shows the post's image with a "View Reel on Instagram" link
+* Fixed: Load More returned too few posts, or skipped some, in feeds that show only some post types
+* Fixed: Load More returned a short page when it reached the end of the cached posts
+* Fixed: Load More added copies of the new posts to the image carousel of album posts in the lightbox
+* Fixed: Images were downloaded twice when they were added to the media library
 
 = 2.5.2 =
 * Security: Fixed a content injection issue where a visitor could make a page with a feed run shortcodes through the Load More request fields. Reported through the Patchstack Vulnerability Disclosure Program

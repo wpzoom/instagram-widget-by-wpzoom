@@ -52,7 +52,7 @@ class WPZOOM_Instagram_Image_Uploader {
 	 *
 	 * @return bool
 	 */
-	static function get_image( $media_size, $media_url, $media_id ) {
+	static function get_image( $media_size, $media_url, $media_id, $download = true ) {
 		$args  = array(
 			'post_type'      => 'attachment',
 			'posts_per_page' => 1,
@@ -73,6 +73,12 @@ class WPZOOM_Instagram_Image_Uploader {
 			$image_src = wp_get_attachment_image_src( $attachment_id, self::get_image_size_name( $media_size ) );
 
 			return ! empty( $image_src ) ? $image_src[0] : $media_url;
+		}
+
+		// Not in the library yet, and the caller does not want to wait for the download:
+		// the image keeps Instagram's own address until it is downloaded.
+		if ( ! $download ) {
+			return $media_url;
 		}
 
 		$attachment_id = self::upload_image( $media_url, $media_id );
@@ -418,6 +424,9 @@ class WPZOOM_Instagram_Image_Uploader {
 			$get_local_image   = self::wp_get_attachment_by_post_name( $filename );
 	
 			if( $get_local_image && isset( $get_local_image->ID ) ) {
+				// The image is in the library already, so the copy that was just downloaded is not needed.
+				wp_delete_file( $tmp );
+
 				update_post_meta( $get_local_image->ID, self::$media_metakey_name, $media_id );
 				return $get_local_image->ID;
 			}
@@ -427,13 +436,60 @@ class WPZOOM_Instagram_Image_Uploader {
 		add_filter( 'wp_insert_attachment_data', array( self::$instance, 'insert_post_data' ), 10 );
 		self::start_webp();
 
-		$attachment_id = media_sideload_image( $media_url, null, null, 'id' );
+		// The image was downloaded above, so that copy goes into the library. Only when that download
+		// failed is the image asked for once more.
+		$attachment_id = is_wp_error( $tmp )
+			? media_sideload_image( $media_url, null, null, 'id' )
+			: self::sideload_downloaded_image( $tmp, $media_url );
 
 		self::stop_webp();
 		remove_filter( 'intermediate_image_sizes_advanced', array( self::$instance, 'set_image_sizes' ), 10 );
 		remove_filter( 'wp_insert_attachment_data', array( self::$instance, 'insert_post_data' ), 10 );
 
-		update_post_meta( $attachment_id, self::$media_metakey_name, $media_id );
+		if ( ! is_wp_error( $attachment_id ) ) {
+			update_post_meta( $attachment_id, self::$media_metakey_name, $media_id );
+		}
+
+		return $attachment_id;
+	}
+
+	/**
+	 * Adds an image that was already downloaded to a temporary file to the media library.
+	 *
+	 * Does what media_sideload_image() does once it has downloaded the image itself, so an image
+	 * is not downloaded twice. The temporary file is gone afterwards, whether this works or not.
+	 *
+	 * @param  string $tmp       Path of the temporary file.
+	 * @param  string $media_url Address the image was downloaded from.
+	 * @return int|WP_Error      ID of the attachment, or the error.
+	 */
+	private static function sideload_downloaded_image( $tmp, $media_url ) {
+		/** This filter is documented in wp-admin/includes/media.php */
+		$allowed_extensions = apply_filters( 'image_sideload_extensions', array( 'jpg', 'jpeg', 'jpe', 'png', 'gif', 'webp' ), $media_url );
+		$allowed_extensions = array_map( 'preg_quote', (array) $allowed_extensions );
+
+		// The file name is taken from the address, without its query string.
+		if ( ! preg_match( '/[^\?]+\.(' . implode( '|', $allowed_extensions ) . ')\b/i', $media_url, $matches ) ) {
+			wp_delete_file( $tmp );
+
+			return new WP_Error( 'image_sideload_failed', __( 'Invalid image URL.', 'instagram-widget-by-wpzoom' ) );
+		}
+
+		$file_array = array(
+			'name'     => wp_basename( $matches[0] ),
+			'tmp_name' => $tmp,
+		);
+
+		$attachment_id = media_handle_sideload( $file_array, 0, null );
+
+		if ( is_wp_error( $attachment_id ) ) {
+			wp_delete_file( $tmp );
+
+			return $attachment_id;
+		}
+
+		// As media_sideload_image() does: remember where the image came from.
+		add_post_meta( $attachment_id, '_source_url', $media_url );
 
 		return $attachment_id;
 	}
