@@ -1488,28 +1488,6 @@
 						}
 					}
 
-					&:not(.is-pro) {
-						.wpz-insta_responsive-table-row {
-							.wpz-insta_table-cell:first-child {
-								input[type='checkbox'] {
-									display: none;
-								}
-							}
-
-							.wpz-insta_responsive-field {
-								.wpz-insta_responsive-field-type {
-									&:nth-child(n+2) {
-										display: none;
-									}
-
-									.wpz-insta_responsive-field-name {
-										display: none;
-									}
-								}
-							}
-						}
-					}
-
 					.wpz-insta_sidebar-left-section-head {
 						display: flex;
 						align-items: center;

@@ -260,11 +260,11 @@
 			}
 		}
 
-		// Image aspect ratio (match frontend: grid + square = 1/1, grid + portrait = 3/4, fullwidth/carousel = 1)
+		// Image aspect ratio (match frontend: grid or carousel + square = 1/1, grid or carousel + portrait = 3/4, fullwidth = 1)
 		var layoutNameForAspect = layoutInt >= 0 && layoutInt < LAYOUT_NAMES.length ? LAYOUT_NAMES[ layoutInt ] : 'grid';
 		var imageAspectRatio = ( data[ 'image-aspect-ratio' ] || 'square' ).toLowerCase();
 		var aspectValue = '1';
-		if ( layoutNameForAspect === 'grid' ) {
+		if ( layoutNameForAspect === 'grid' || layoutNameForAspect === 'carousel' ) {
 			aspectValue = imageAspectRatio === 'portrait' ? '3/4' : '1/1';
 		}
 		var feedImgs = root.querySelectorAll( '.zoom-instagram-widget__item img:not(.wpz-insta-product-popover-item-img)' );

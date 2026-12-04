@@ -5,7 +5,7 @@ Tags: instagram, instagram feed, instagram gallery, instagram photos, instagram 
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.6.0
+Stable tag: 2.6.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -228,6 +228,10 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 
 == Changelog ==
+
+= 2.6.1 =
+* Fixed: The switch that opens the Tablet and Mobile fields of "Number of columns" and "Number of visible items" was hidden in the feed editor since 2.5.0
+* Fixed: The "Portrait (3:4)" image aspect ratio now also applies to the carousel layout
 
 = 2.6.0 =
 * Changed: New feeds show portrait (3:4) images by default, like the grid of an Instagram profile. Existing feeds keep the proportions they have

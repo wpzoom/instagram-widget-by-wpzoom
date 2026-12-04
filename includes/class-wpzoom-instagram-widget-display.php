@@ -1870,6 +1870,13 @@ class Wpzoom_Instagram_Widget_Display {
 			$output .= "}";
 		}
 
+		// The same for the carousel layout, whose images are square otherwise.
+		if ( 3 === $layout && 'portrait' === $image_aspect_ratio ) {
+			$output .= ".zoom-instagram{$feed_id} .zoom-instagram-widget__items.layout-carousel .zoom-instagram-widget__item img:not(.wpz-insta-product-popover-item-img){";
+			$output .= "aspect-ratio:3/4!important;";
+			$output .= "}";
+		}
+
 		if ( $col_num_rspnsve_enbld ) {
 			$output .= "@media screen and (min-width:1200px){";
 			if ( 2 === $layout ) {
