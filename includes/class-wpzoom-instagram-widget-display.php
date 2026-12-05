@@ -134,6 +134,10 @@ class Wpzoom_Instagram_Widget_Display {
 			wp_send_json_error( 'Invalid feed ID' );
 		}
 
+		// The feed editor preview shows every post, also when the feed itself is limited to chosen posts.
+		$is_preview_request = ! empty( $_POST['preview'] ) && is_user_logged_in() && current_user_can( 'manage_options' );
+		$only_media_ids     = $is_preview_request ? null : self::only_media_ids( $feed_id );
+
 		// Get user account details for this feed
 		$user_id               = WPZOOM_Instagram_Widget_Settings::get_feed_setting_value( $feed_id, 'user-id' );
 		$user_account_token    = get_post_meta( $user_id, '_wpz-insta_token', true );
@@ -173,6 +177,7 @@ class Wpzoom_Instagram_Widget_Display {
 					'access-token'        => $user_account_token,
 					'feed-id'             => $feed_id,
 					'business-page-id'    => $user_business_page_id,
+					'only-media-ids'      => $only_media_ids,
 				)
 			);
 
@@ -276,6 +281,7 @@ class Wpzoom_Instagram_Widget_Display {
 									'access-token'        => $user_account_token,
 									'feed-id'             => $feed_id,
 									'business-page-id'    => $user_business_page_id,
+									'only-media-ids'      => $only_media_ids,
 								)
 							);
 
@@ -383,6 +389,7 @@ class Wpzoom_Instagram_Widget_Display {
 				'access-token'         => $user_account_token,
 				'feed-id'              => $feed_id,
 				'business-page-id'     => $user_business_page_id,
+				'only-media-ids'       => $only_media_ids,
 			)
 		);
 
@@ -909,6 +916,8 @@ class Wpzoom_Instagram_Widget_Display {
 							'business-page-id'    => $user_business_page_id, // Pass business page ID directly
 							// The block and Elementor editors show the feed like the preview does: they do not wait for image downloads.
 							'preview'              => $preview || $is_editor_preview,
+							// The feed editor preview shows every post, so the posts of the feed can be chosen there.
+							'only-media-ids'       => $preview ? null : self::only_media_ids( $feed_id_for_api ),
 						)
 					);
 					$errors = $this->api->errors->get_error_messages();
@@ -1738,6 +1747,36 @@ class Wpzoom_Instagram_Widget_Display {
 		$media_ids = apply_filters( 'wpz-insta_feed-hidden-media-ids', array(), $feed_id );
 
 		return is_array( $media_ids ) ? array_values( array_map( 'strval', $media_ids ) ) : array();
+	}
+
+	/**
+	 * IDs of the only Instagram posts a feed may show, if the feed is limited to chosen posts.
+	 *
+	 * @param  int           $feed_id The feed ID.
+	 * @return string[]|null          IDs of the posts, without the ones excluded from the feed. Null if the feed shows every post.
+	 */
+	public static function only_media_ids( $feed_id ) {
+		$feed_id = intval( $feed_id );
+
+		if ( $feed_id <= 0 ) {
+			return null;
+		}
+
+		/**
+		 * Filters the Instagram posts a feed is limited to.
+		 *
+		 * @param string[]|null $media_ids IDs of the only posts the feed may show. Default null: every post of the account.
+		 * @param int           $feed_id   The feed ID.
+		 */
+		$media_ids = apply_filters( 'wpz-insta_feed-only-media-ids', null, $feed_id );
+
+		if ( ! is_array( $media_ids ) ) {
+			return null;
+		}
+
+		$media_ids = array_unique( array_filter( array_map( 'strval', $media_ids ), 'strlen' ) );
+
+		return array_values( array_diff( $media_ids, self::hidden_media_ids( $feed_id ) ) );
 	}
 
 	public function style_content( array $args ) {

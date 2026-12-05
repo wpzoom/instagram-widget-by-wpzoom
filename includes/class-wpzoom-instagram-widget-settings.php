@@ -3149,7 +3149,7 @@ class WPZOOM_Instagram_Widget_Settings {
 		// Note: Do NOT include global 'zoom_instagram_is_configured' here - that would clear cache for ALL feeds
 		//
 		// Mirrors the key built in Wpzoom_Instagram_Widget_API::get_items():
-		//   zoom_instagram_is_configured_feed_{id}[_acc_{hash}][_biz_{page}][_filtered_{types}][_lc][_prv]
+		//   zoom_instagram_is_configured_feed_{id}[_acc_{hash}][_biz_{page}][_filtered_{types}][_only_{posts}][_lc][_prv]
 		// Every optional segment is enumerated so external object caches (which cannot
 		// be swept with a LIKE query) are covered too.
 		$feed_key = 'zoom_instagram_is_configured_feed_' . substr( (string) $post_ID, 0, 20 );
@@ -3166,12 +3166,18 @@ class WPZOOM_Instagram_Widget_Settings {
 		$allowed_types = (string) self::get_feed_setting_value( $post_ID, 'allowed-post-types' );
 		$filtered      = ( '' !== $allowed_types && 'IMAGE,VIDEO,CAROUSEL_ALBUM' !== $allowed_types ) ? '_filtered_' . substr( md5( $allowed_types ), 0, 8 ) : '';
 
+		// A feed limited to chosen posts is cached under its own key (see get_items()).
+		$only_ids = Wpzoom_Instagram_Widget_Display::only_media_ids( $post_ID );
+		$only     = is_array( $only_ids ) && ! empty( $only_ids ) ? Wpzoom_Instagram_Widget_API::only_media_ids_cache_suffix( $only_ids ) : '';
+
 		$base_patterns = array();
 		foreach ( $bases as $base ) {
 			foreach ( array( '', $filtered ) as $f ) {
-				foreach ( array( '', '_lc' ) as $lc ) {
-					foreach ( array( '', '_prv' ) as $prv ) {
-						$base_patterns[] = $base . $f . $lc . $prv;
+				foreach ( array( '', $only ) as $o ) {
+					foreach ( array( '', '_lc' ) as $lc ) {
+						foreach ( array( '', '_prv' ) as $prv ) {
+							$base_patterns[] = $base . $f . $o . $lc . $prv;
+						}
 					}
 				}
 			}

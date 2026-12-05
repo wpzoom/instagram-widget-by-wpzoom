@@ -329,11 +329,18 @@
 				display: inline-block;
 				cursor: help;
 				font-size: 20px;
-				vertical-align: text-bottom;
+				line-height: 1;
+				vertical-align: middle;
 				height: 16px;
 				width: 16px;
 				transition: all 0.2s ease;
                 position: relative;
+				// Centers the icon on the text next to it.
+				top: -1px;
+
+				svg {
+					display: block;
+				}
 
 				// &::before {
 				// 	content: '';

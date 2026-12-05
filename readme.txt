@@ -5,7 +5,7 @@ Tags: instagram, instagram feed, instagram gallery, instagram photos, instagram 
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.6.1
+Stable tag: 2.6.2
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -228,6 +228,10 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 
 == Changelog ==
+
+= 2.6.2 =
+* New: The `wpz-insta_feed-only-media-ids` filter limits a feed to a given list of posts, for developers and add-ons
+* Fixed: The help icons in the feed editor are aligned with the text next to them
 
 = 2.6.1 =
 * Fixed: The switch that opens the Tablet and Mobile fields of "Number of columns" and "Number of visible items" was hidden in the feed editor since 2.5.0
