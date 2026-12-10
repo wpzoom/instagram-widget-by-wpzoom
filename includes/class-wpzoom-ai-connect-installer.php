@@ -43,7 +43,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$GLOBALS['wpzoom_ai_connect_installers'][ __FILE__ ] = '1.1.0';
+$GLOBALS['wpzoom_ai_connect_installers'][ __FILE__ ] = '1.1.1';
 
 if ( ! function_exists( 'wpzoom_ai_connect_installer_load' ) ) {
 	/**
@@ -79,7 +79,7 @@ if ( defined( 'WPZOOM_AI_CONNECT_INSTALLER_FILE' ) && __FILE__ === WPZOOM_AI_CON
 	 */
 	class WPZOOM_AI_Connect_Installer {
 
-		const VERSION     = '1.1.0';
+		const VERSION     = '1.1.1';
 		const SLUG        = 'wpzoom-ai-connect';
 		const FILE        = 'wpzoom-ai-connect/wpzoom-ai-connect.php';
 		const AJAX_ACTION = 'wpzoom_ai_connect_install';
@@ -420,8 +420,8 @@ if ( defined( 'WPZOOM_AI_CONNECT_INSTALLER_FILE' ) && __FILE__ === WPZOOM_AI_CON
 				. '.wpzoom-aic-card h2.wpzoom-aic-card__title::before,.wpzoom-aic-card h2.wpzoom-aic-card__title::after{content:none!important;display:none!important}.wpzoom-aic-card h2.wpzoom-aic-card__title{border:0!important;background:none!important}'
 				. '.wpzoom-aic-card p.wpzoom-aic-card__text{margin:0!important;font-size:14px!important;color:#52525b!important}'
 				. '.wpzoom-aic-card__chat{display:flex;flex-direction:column;align-items:flex-end;gap:10px;margin:22px 0 0;padding:20px;background:#f4f4f5;border-radius:10px}'
-				. '.wpzoom-aic-card__msg{max-width:88%;margin:0;padding:10px 14px;background:#27272a;color:#fff;border-radius:14px 14px 4px 14px;font-size:14px;line-height:1.5}'
-				. '.wpzoom-aic-card__pill{display:inline-block;margin-right:4px;padding:1px 7px;border-radius:6px;background:#3f3f46;color:#93c5fd;font-size:12px;font-weight:600;letter-spacing:.01em}'
+				. '.wpzoom-aic-card p.wpzoom-aic-card__msg{max-width:88%;margin:0!important;padding:10px 14px!important;background:#27272a!important;color:#fff!important;border-radius:14px 14px 4px 14px;font-size:14px!important;line-height:1.5!important;text-align:left}'
+				. '.wpzoom-aic-card span.wpzoom-aic-card__pill{display:inline-block;margin-right:4px;padding:1px 7px;border-radius:6px;background:#3f3f46!important;color:#93c5fd!important;font-size:12px!important;font-weight:600;letter-spacing:.01em}'
 				. '.wpzoom-aic-card__foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;margin-top:22px}'
 				. '.wpzoom-aic-card__actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}'
 				// The products' own admin styles restyle .button-primary; inside the card the card's look wins.
@@ -431,8 +431,8 @@ if ( defined( 'WPZOOM_AI_CONNECT_INSTALLER_FILE' ) && __FILE__ === WPZOOM_AI_CON
 				. '.wpzoom-aic-card__status{flex-basis:100%;font-size:13px;color:#52525b}.wpzoom-aic-card__status:empty{display:none}.wpzoom-aic-card__status.is-error{color:#b32d2e}'
 				. '.wpzoom-aic-card a.wpzoom-aic-card__more{font-size:13px;color:#52525b!important;text-decoration:underline}'
 				. '.wpzoom-aic-card__note{font-size:13px;color:#52525b}'
-				. '.wpzoom-aic-card__apps{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0;font-size:13px;color:#71717a}'
-				. '.wpzoom-aic-card__apps span{display:inline-flex;align-items:center;gap:6px;color:#3f3f46;font-weight:500}'
+				. '.wpzoom-aic-card p.wpzoom-aic-card__apps{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0!important;font-size:13px!important;color:#71717a!important}'
+				. '.wpzoom-aic-card p.wpzoom-aic-card__apps span{display:inline-flex;align-items:center;gap:6px;color:#3f3f46!important;font-weight:500}'
 				. '.wpzoom-aic-card__after{margin-top:22px;padding-top:20px;border-top:1px solid #f4f4f5}'
 				. '@media (max-width:600px){.wpzoom-aic-card{padding:20px}.wpzoom-aic-card__msg{max-width:100%}}'
 				. '</style>';
