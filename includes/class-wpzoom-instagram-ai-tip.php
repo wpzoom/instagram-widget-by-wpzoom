@@ -1,8 +1,8 @@
 <?php
 /**
- * A tip on the Instagram Feeds list screen: place feeds and edit the site by chatting with Claude or ChatGPT through the
- * free WPZOOM AI Connect plugin. Shown only on that screen, to people who can manage the site, on WordPress 6.9+ (where AI Connect runs),
- * until they hide it.
+ * A tip on the Instagram Feeds list screen that points to "Manage your Instagram feeds with AI" in Instagram >
+ * Settings (WPZOOM_Instagram_AI). Shown only on that screen, to people who can manage the site, on WordPress 6.9+ (where
+ * WPZOOM AI Connect runs), while AI Connect is not active yet, until they hide it.
  *
  * @package WPZOOM_Instagram_Widget
  * @since   2.4.3
@@ -12,63 +12,40 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * The AI tip on the feeds list.
+ */
 class WPZOOM_Instagram_AI_Tip {
 
 	const SCREEN      = 'edit-wpz-insta_feed';
 	const HIDDEN_META = 'wpz_insta_ai_tip_hidden';
-	const PLUGIN_FILE = 'wpzoom-ai-connect/wpzoom-ai-connect.php';
 
+	/**
+	 * Hooks.
+	 */
 	public static function init() {
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'styles' ), 110 );
 		add_action( 'all_admin_notices', array( __CLASS__, 'render' ), 20 );
 		add_action( 'admin_post_wpz_insta_hide_ai_tip', array( __CLASS__, 'hide' ) );
 	}
 
-	/** Whether to show the tip on the current screen. */
+	/**
+	 * Whether to show the tip on the current screen.
+	 *
+	 * @return bool
+	 */
 	private static function visible() {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 		return $screen && self::SCREEN === $screen->id
-			&& function_exists( 'wp_register_ability' )
+			&& class_exists( 'WPZOOM_Instagram_AI' )
+			&& in_array( WPZOOM_Instagram_AI::state(), array( 'missing', 'inactive' ), true )
 			&& current_user_can( 'manage_options' )
 			&& ! get_user_meta( get_current_user_id(), self::HIDDEN_META, true );
 	}
 
-	/** Install, activate or open AI Connect, depending on its state; null when the user can do none of them. */
-	private static function action() {
-		if ( ! function_exists( 'is_plugin_active' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/plugin.php';
-		}
-		if ( is_plugin_active( self::PLUGIN_FILE ) ) {
-			return array( __( 'Open AI Connect', 'instagram-widget-by-wpzoom' ), add_query_arg( array( 'page' => 'wpzoom-ai-connect', 'ref' => 'instagram-widget' ), admin_url( 'admin.php' ) ) );
-		}
-		if ( file_exists( WP_PLUGIN_DIR . '/' . self::PLUGIN_FILE ) ) {
-			return current_user_can( 'activate_plugin', self::PLUGIN_FILE )
-				? array( __( 'Activate AI Connect', 'instagram-widget-by-wpzoom' ), wp_nonce_url( admin_url( 'plugins.php?action=activate&plugin=' . rawurlencode( self::PLUGIN_FILE ) ), 'activate-plugin_' . self::PLUGIN_FILE ) )
-				: null;
-		}
-		return current_user_can( 'install_plugins' )
-			? array( __( 'Install AI Connect', 'instagram-widget-by-wpzoom' ), admin_url( 'plugin-install.php?s=wpzoom%2520ai%2520connect&tab=search&type=term' ) )
-			: null;
-	}
-
-	/** An example request that works as written: it names one of the user's feeds by its shortcode. */
-	private static function example() {
-		$feeds = get_posts(
-			array(
-				'post_type'      => 'wpz-insta_feed',
-				'post_status'    => 'publish',
-				'posts_per_page' => 1,
-				'fields'         => 'ids',
-				'no_found_rows'  => true,
-			)
-		);
-		if ( $feeds ) {
-			/* translators: %d: an Instagram feed's ID */
-			return sprintf( __( '"Add [instagram feed="%d"] to the end of my About page"', 'instagram-widget-by-wpzoom' ), (int) $feeds[0] );
-		}
-		return __( '"Write a post about our latest project and add it to the menu"', 'instagram-widget-by-wpzoom' );
-	}
-
+	/**
+	 * Styles, on the feeds list only.
+	 */
 	public static function styles() {
 		if ( ! self::visible() ) {
 			return;
@@ -85,11 +62,14 @@ class WPZOOM_Instagram_AI_Tip {
 		wp_add_inline_style( 'wpz-insta-ai-tip', $css );
 	}
 
+	/**
+	 * The tip.
+	 */
 	public static function render() {
 		if ( ! self::visible() ) {
 			return;
 		}
-		$action   = self::action();
+		$prompts  = WPZOOM_Instagram_AI::prompts();
 		$hide_url = wp_nonce_url( add_query_arg( 'action', 'wpz_insta_hide_ai_tip', admin_url( 'admin-post.php' ) ), 'wpz_insta_hide_ai_tip' );
 		?>
 		<div class="wpz-insta-ai-tip" role="note">
@@ -98,27 +78,26 @@ class WPZOOM_Instagram_AI_Tip {
 				<path d="M3.5 14.75V11.75M2 13.25H5M2.75 4.25V1.25M1.25 2.75H4.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 			</svg>
 			<p class="wpz-insta-ai-tip__text">
-				<strong><?php esc_html_e( 'Manage your site by chatting with AI.', 'instagram-widget-by-wpzoom' ); ?></strong>
+				<strong><?php esc_html_e( 'Manage your Instagram feeds by chatting with AI.', 'instagram-widget-by-wpzoom' ); ?></strong>
 				<?php
 				printf(
 					/* translators: %s: an example request, in quotes */
-					esc_html__( 'With our free WPZOOM AI Connect plugin, ask Claude or ChatGPT something like %s and it does it on your site.', 'instagram-widget-by-wpzoom' ),
-					'<em>' . esc_html( self::example() ) . '</em>'
+					esc_html__( 'With the free WPZOOM AI Connect plugin, ask Claude or ChatGPT something like %s and it does it on your site.', 'instagram-widget-by-wpzoom' ),
+					'<em>“' . esc_html( $prompts[0] ) . '”</em>'
 				);
 				?>
 			</p>
 			<span class="wpz-insta-ai-tip__actions">
-				<?php if ( $action ) : ?>
-					<a class="button button-primary" href="<?php echo esc_url( $action[1] ); ?>"><?php echo esc_html( $action[0] ); ?></a>
-				<?php endif; ?>
-				<a href="https://www.wpzoom.com/ai-connect/" target="_blank"><?php esc_html_e( 'Learn more', 'instagram-widget-by-wpzoom' ); ?></a>
+				<a class="button button-primary" href="<?php echo esc_url( WPZOOM_Instagram_AI::url() ); ?>"><?php esc_html_e( 'Set it up', 'instagram-widget-by-wpzoom' ); ?></a>
 				<a class="wpz-insta-ai-tip__hide" href="<?php echo esc_url( $hide_url ); ?>"><?php esc_html_e( 'Hide', 'instagram-widget-by-wpzoom' ); ?></a>
 			</span>
 		</div>
 		<?php
 	}
 
-	/** admin-post.php?action=wpz_insta_hide_ai_tip: hides the tip for this user and goes back to the feeds list. */
+	/**
+	 * admin-post.php?action=wpz_insta_hide_ai_tip: hides the tip for this user and goes back to the feeds list.
+	 */
 	public static function hide() {
 		check_admin_referer( 'wpz_insta_hide_ai_tip' );
 		if ( current_user_can( 'manage_options' ) ) {
