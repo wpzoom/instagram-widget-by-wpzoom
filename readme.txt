@@ -107,6 +107,10 @@ Take full control of which Instagram posts appear in your feed:
 * WPBakery Page Builder
 * Any theme or page builder with shortcode support
 
+= Works with AI =
+
+Connect Claude, ChatGPT or another AI assistant to your site with the free [WPZOOM AI Connect](https://wordpress.org/plugins/wpzoom-ai-connect/) plugin, then ask it to show your Instagram feed as a carousel with 12 posts. WPZOOM Social Feed registers its own abilities, so any MCP connector that supports the WordPress Abilities API can use them.
+
 = Smash Balloon Alternative =
 
 Looking for a **lightweight Instagram feed plugin**? WPZOOM Social Feed is a fast, easy-to-use alternative to heavier Instagram plugins. Get all the essential features without the bloat:
@@ -228,6 +232,9 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 
 == Changelog ==
+
+= Unreleased =
+* New: "Manage your Instagram feeds with AI" in Settings, with example prompts and one-click setup of WPZOOM AI Connect
 
 = 2.6.2 =
 * New: The `wpz-insta_feed-only-media-ids` filter limits a feed to a given list of posts, for developers and add-ons

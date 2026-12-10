@@ -45,6 +45,11 @@ require_once WPZOOM_INSTAGRAM_PLUGIN_PATH . 'includes/class-wpzoom-instagram-ass
 require_once WPZOOM_INSTAGRAM_PLUGIN_PATH . 'includes/class-wpzoom-instagram-widget-after-setup.php';
 require_once WPZOOM_INSTAGRAM_PLUGIN_PATH . 'includes/class-wpzoom-instagram-email-notification.php';
 
+// Installs, activates and links to the free WPZOOM AI Connect plugin (shared by WPZOOM products).
+require_once WPZOOM_INSTAGRAM_PLUGIN_PATH . 'includes/class-wpzoom-ai-connect-installer.php';
+// Abilities for AI assistants (WordPress 6.9+ Abilities API).
+require_once WPZOOM_INSTAGRAM_PLUGIN_PATH . 'includes/class-wpzoom-instagram-abilities.php';
+
 // WPZOOM Notice Center (submodule at includes/notice-center).
 $wpz_notice_center_path = WPZOOM_INSTAGRAM_PLUGIN_PATH . 'includes/notice-center/';
 $wpz_notice_center_url  = WPZOOM_INSTAGRAM_PLUGIN_URL . 'includes/notice-center/';
@@ -67,6 +72,7 @@ function wpzoom_instagram_notice_center_strings( $strings ) {
 }
 
 require_once WPZOOM_INSTAGRAM_PLUGIN_PATH . 'includes/class-wpzoom-instagram-review-notice.php';
+require_once WPZOOM_INSTAGRAM_PLUGIN_PATH . 'includes/class-wpzoom-instagram-ai.php';
 require_once WPZOOM_INSTAGRAM_PLUGIN_PATH . 'includes/class-wpzoom-instagram-ai-tip.php';
 
 add_filter( 'script_loader_src', 'wpzoom_instagram_asset_cache_version', 10, 1 );
