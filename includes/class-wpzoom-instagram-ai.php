@@ -77,6 +77,9 @@ class WPZOOM_Instagram_AI {
 			'error_install'     => __( 'You are not allowed to install plugins on this site.', 'instagram-widget-by-wpzoom' ),
 			'error_activate'    => __( 'You are not allowed to activate plugins on this site.', 'instagram-widget-by-wpzoom' ),
 			'error_files'       => __( 'WordPress could not write the plugin files here.', 'instagram-widget-by-wpzoom' ),
+			'works_with'        => __( 'Works with', 'instagram-widget-by-wpzoom' ),
+			'learn_more'        => __( 'Learn more about AI Connect', 'instagram-widget-by-wpzoom' ),
+			'unsupported'       => __( 'AI features need WordPress 6.9 or newer.', 'instagram-widget-by-wpzoom' ),
 		);
 	}
 
@@ -118,38 +121,23 @@ class WPZOOM_Instagram_AI {
 	 * Heading, sentence, prompts, button and link.
 	 */
 	public static function render_section() {
-		$state = self::state();
 		?>
 		<br/>
 		<hr/>
 		<div id="<?php echo esc_attr( self::ANCHOR ); ?>" class="wpz-insta-ai">
-			<h2 class="section-title"><?php esc_html_e( 'Manage your Instagram feeds with AI', 'instagram-widget-by-wpzoom' ); ?></h2>
-			<p><?php esc_html_e( 'Connect Claude, ChatGPT or another AI assistant to this site with the free WPZOOM AI Connect plugin, then ask in plain words. It asks before it changes anything.', 'instagram-widget-by-wpzoom' ); ?></p>
-			<?php if ( 'unsupported' === $state ) : ?>
-				<p class="description"><?php esc_html_e( 'AI features need WordPress 6.9 or newer.', 'instagram-widget-by-wpzoom' ); ?></p>
-			<?php else : ?>
-				<p><strong><?php esc_html_e( 'For example:', 'instagram-widget-by-wpzoom' ); ?></strong></p>
-				<ul class="wpz-insta-ai__prompts">
-					<?php foreach ( self::prompts() as $prompt ) : ?>
-						<li>“<?php echo esc_html( $prompt ); ?>”</li>
-					<?php endforeach; ?>
-				</ul>
-				<p class="wpz-insta-ai__actions">
-					<?php
-					if ( class_exists( 'WPZOOM_AI_Connect_Installer' ) ) {
-						WPZOOM_AI_Connect_Installer::button(
-							array(
-								'source'       => self::SOURCE,
-								'class'        => 'button button-primary',
-								'labels'       => self::labels(),
-								'status_class' => 'wpz-insta-ai__status',
-							)
-						);
-					}
-					?>
-					<a href="https://www.wpzoom.com/plugins/ai-connect/" target="_blank" rel="noopener"><?php esc_html_e( 'Learn more', 'instagram-widget-by-wpzoom' ); ?></a>
-				</p>
-			<?php endif; ?>
+			<?php
+			if ( class_exists( 'WPZOOM_AI_Connect_Installer' ) ) {
+				WPZOOM_AI_Connect_Installer::card(
+					array(
+						'source'  => self::SOURCE,
+						'title'   => __( 'Manage your Instagram feeds with AI', 'instagram-widget-by-wpzoom' ),
+						'text'    => __( 'Connect Claude, ChatGPT or another AI assistant to this site with the free WPZOOM AI Connect plugin, then ask in plain words. It asks before it changes anything.', 'instagram-widget-by-wpzoom' ),
+						'prompts' => self::prompts(),
+						'labels'  => self::labels(),
+					)
+				);
+			}
+			?>
 		</div>
 		<?php
 	}
@@ -180,14 +168,7 @@ class WPZOOM_Instagram_AI {
 		if ( ! $screen || self::SCREEN !== $screen->id ) {
 			return;
 		}
-		$css = '.wpz-insta-ai{max-width:720px}'
-			. '.wpz-insta-ai__prompts{margin:0 0 16px;padding:0;list-style:none}'
-			. '.wpz-insta-ai__prompts li{margin:0 0 8px;padding:8px 12px;background:#f6f7f7;border:1px solid #dcdcde;border-radius:4px}'
-			. '.wpz-insta-ai__actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}'
-			. '.wpz-insta-ai__status{flex-basis:100%;order:3}'
-			. '.wpz-insta-ai__status:empty{display:none}'
-			. '.wpz-insta-ai__status.is-error{color:#b32d2e}'
-			. '.wpz-insta-ai .button.is-busy{opacity:.7;pointer-events:none}';
+		$css = '.wpz-insta-ai .wpzoom-aic-card{margin-top:8px}';
 		wp_register_style( 'wpz-insta-ai', false, array(), WPZOOM_INSTAGRAM_VERSION );
 		wp_enqueue_style( 'wpz-insta-ai' );
 		wp_add_inline_style( 'wpz-insta-ai', $css );
