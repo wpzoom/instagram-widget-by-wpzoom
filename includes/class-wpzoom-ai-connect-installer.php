@@ -5,9 +5,9 @@
  * The same file is copied into every WPZOOM theme and plugin that offers AI Connect. The master copy lives in the
  * wpzoom-ai-connect repository (shared/). Change it there, raise VERSION, and copy it out again.
  *
- * Several products may ship a copy on one site. Every copy registers itself when it is included; on `init` (or at
- * once, when it is included later than that) the copy with the highest version declares the class, and the others do
- * nothing. A product never calls the class before `init`.
+ * Several products may ship a copy on one site. Every copy registers itself when it is included; on `init` the copy
+ * with the highest version declares the class, and the others do nothing. A copy included during `init` waits for
+ * `wp_loaded`; one included after that declares the class at once. A product never calls the class before `init`.
  *
  * What it does:
  * - state(): whether AI Connect can run here (WordPress 6.9+, the Abilities API), and whether it is missing,
@@ -62,7 +62,9 @@ if ( ! function_exists( 'wpzoom_ai_connect_installer_load' ) ) {
 		}
 	}
 
-	if ( did_action( 'init' ) ) {
+	if ( did_action( 'wp_loaded' ) ) {
+		wpzoom_ai_connect_installer_load(); // Included late: declare the class now.
+	} elseif ( did_action( 'init' ) ) {
 		add_action( 'wp_loaded', 'wpzoom_ai_connect_installer_load', 0 );
 	} else {
 		add_action( 'init', 'wpzoom_ai_connect_installer_load', 0 );
