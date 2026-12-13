@@ -1109,6 +1109,9 @@
 
 					if ($scope.data('widget_type') == "wpzoom-elementor-instagram-widget.default") {
 						initCarousels();
+						// Before Masonry starts: the CSS-columns fallback changes the column width it measures.
+						markActiveMasonry();
+
 						// Handle both masonry and regular layouts for Elementor
 						$scope.find('.zoom-instagram-widget__items').each(function() {
 							const $container = $(this);
@@ -1123,6 +1126,13 @@
 										percentPosition: true,
 										gutter: parseInt($container.data('spacing') || 10)
 									});
+
+									// A widget added in the editor has no page load to settle its layout.
+									if (typeof $.fn.imagesLoaded === 'function') {
+										$container.imagesLoaded().progress(function() {
+											$container.masonry('layout');
+										});
+									}
 								} else {
 									// Fallback for masonry when library not available
 									$container.zoomInstagramWidget();
@@ -1132,7 +1142,6 @@
 								$container.zoomInstagramWidget();
 							}
 						});
-						markActiveMasonry();
 					}
 
 				});

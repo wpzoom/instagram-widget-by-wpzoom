@@ -281,6 +281,12 @@ if ( ! class_exists( 'WPZOOM_Instagram_Widget_Assets ' ) ) {
 				wp_enqueue_script( 'zoom-instagram-widget' );
 				wp_enqueue_script( 'wpz-insta_block-frontend-script' );
 
+				// Masonry normally loads while a feed with that layout renders, which is too late for a
+				// widget added in the Elementor editor.
+				if ( Wpzoom_Instagram_Widget_Display::is_elementor_editor() ) {
+					wp_enqueue_script( 'masonry' );
+				}
+
 				// Localize AJAX URL for fast load more functionality
 				wp_localize_script( 'zoom-instagram-widget', 'wpzInstaAjax', array(
 					'ajaxurl' => admin_url( 'admin-ajax.php' ),
@@ -500,6 +506,12 @@ if ( ! class_exists( 'WPZOOM_Instagram_Widget_Assets ' ) ) {
 
 			if ( !defined( 'ELEMENTOR_VERSION' ) && !is_callable( 'Elementor\Plugin::instance' ) ) {
 				return false;
+			}
+
+			// A widget just added in the Elementor editor is not in the saved data yet, and the preview
+			// is not reloaded when it is added. Load the assets up front there.
+			if ( Wpzoom_Instagram_Widget_Display::is_elementor_editor() ) {
+				return true;
 			}
 
 			$post_id = $post_id > 0 ? $post_id : get_the_ID();
