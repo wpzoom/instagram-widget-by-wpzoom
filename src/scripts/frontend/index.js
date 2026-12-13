@@ -308,6 +308,14 @@
 	const seen     = new WeakSet();
 
 	function load( img ) {
+		const src = img.getAttribute( 'data-src' );
+
+		// Other plugins (Elementor's lightbox) use the same class and attribute. Their own Swiper may
+		// have loaded the image, and removed `data-src`, since it was observed.
+		if ( ! src ) {
+			return;
+		}
+
 		const done = function() {
 			img.classList.add( 'swiper-lazy-loaded' );
 
@@ -321,7 +329,7 @@
 
 		img.addEventListener( 'load', done, { once: true } );
 		img.addEventListener( 'error', done, { once: true } );
-		img.src = img.getAttribute( 'data-src' );
+		img.src = src;
 		img.removeAttribute( 'data-src' );
 	}
 
