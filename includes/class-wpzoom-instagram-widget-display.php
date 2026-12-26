@@ -128,9 +128,8 @@ class Wpzoom_Instagram_Widget_Display {
 		$next_url           = isset( $_POST['next'] ) && is_string( $_POST['next'] ) ? wp_unslash( $_POST['next'] ) : '';
 		$cache_offset       = isset( $_POST['cache_offset'] ) ? intval( $_POST['cache_offset'] ) : -1;
 
-		// Get feed settings
-		$feed_post = get_post( $feed_id );
-		if ( ! $feed_post || 'wpz-insta_feed' !== $feed_post->post_type ) {
+		// Only a feed this visitor may see. The same answer for a missing feed and a hidden one.
+		if ( ! self::can_view_feed( $feed_id ) ) {
 			wp_send_json_error( 'Invalid feed ID' );
 		}
 
@@ -589,7 +588,7 @@ class Wpzoom_Instagram_Widget_Display {
 		if ( $feed_id > -1 ) {
 			$feed = get_post( $feed_id, OBJECT, 'display' );
 
-			if ( null !== $feed && $feed instanceof WP_Post ) {
+			if ( null !== $feed && $feed instanceof WP_Post && self::can_view_feed( $feed_id ) ) {
 				$user_id = intval( get_post_meta( $feed_id, '_wpz-insta_user-id', true ) );
 				$feed_settings = array();
 
@@ -1750,6 +1749,27 @@ class Wpzoom_Instagram_Widget_Display {
 	}
 
 	/**
+	 * Whether the current visitor may see the feed with the given ID.
+	 *
+	 * A published feed is for everyone. A feed that is not published (private, pending, scheduled, not saved yet)
+	 * is only for the users who manage feeds, and a feed in the trash is for no one.
+	 *
+	 * @param  int  $feed_id The feed ID.
+	 * @return bool
+	 */
+	public static function can_view_feed( $feed_id ) {
+		$feed_id = intval( $feed_id );
+		$feed    = $feed_id > 0 ? get_post( $feed_id ) : null;
+
+		if ( ! $feed instanceof WP_Post || 'wpz-insta_feed' !== $feed->post_type || 'trash' === $feed->post_status ) {
+			return false;
+		}
+
+		// Feeds are managed by administrators only, the same users the feed editor and its preview are for.
+		return 'publish' === $feed->post_status || current_user_can( 'manage_options' );
+	}
+
+	/**
 	 * IDs of the only Instagram posts a feed may show, if the feed is limited to chosen posts.
 	 *
 	 * @param  int           $feed_id The feed ID.
@@ -1974,7 +1994,7 @@ class Wpzoom_Instagram_Widget_Display {
 		if ( $feed_id > -1 ) {
 			$feed = get_post( $feed_id, OBJECT, 'display' );
 
-			if ( null !== $feed && $feed instanceof WP_Post ) {
+			if ( null !== $feed && $feed instanceof WP_Post && self::can_view_feed( $feed_id ) ) {
 				$args = WPZOOM_Instagram_Widget_Settings::get_all_feed_settings_values( $feed_id );
 				$args['feed-id'] = $feed_id;
 				$output = $this->style_content( $args );
